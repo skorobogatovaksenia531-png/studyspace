@@ -1,0 +1,29 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>StudySpace — администратор</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<style>
+:root{--bg:#f8f3e9;--cd:#fffaf1;--ln:#e5d8c2;--tx:#3b2a1d;--mu:#7d684f;--ac:#5a3d28;--sd:#c9a77c;color-scheme:light}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-serif}main{max-width:760px;margin:0 auto;padding:16px}
+h1{font:600 26px Georgia,serif;color:var(--ac);margin:0 0 14px}.c{background:var(--cd);border:1px solid var(--ln);border-radius:12px;padding:14px;margin:10px 0}
+.m{color:var(--mu);font-size:14px}label{display:block;margin:10px 0 4px;color:var(--mu);font-size:14px}
+input{width:100%;font:inherit;padding:10px;border:1px solid var(--ln);border-radius:9px;background:#fff}
+button{font:inherit;border:1px solid var(--ac);background:var(--ac);color:var(--bg);border-radius:9px;padding:9px 12px;min-height:42px;margin:6px 6px 0 0;cursor:pointer}button.g{background:transparent;color:var(--ac)}
+.er{color:#9a3b2e;margin:8px 0}
+</style></head><body><main><h1>StudySpace — администратор</h1><div id="a"></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const sb=supabase.createClient('https://chqjlugdfehzokkzngom.supabase.co','sb_publishable_BnZBXlZyBUca_6YcEcmKRQ_a5Kr8vA7');
+const $=s=>document.querySelector(s),X=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ST={pending:'Ожидает подтверждения',approved:'Одобрен',rejected:'Отклонён',blocked:'Заблокирован'};
+function form(m){$('#a').innerHTML=`<div class="c"><label>Логин</label><input id="l" autocomplete="username"><label>Пароль</label><input id="p" type="password" autocomplete="current-password"><button onclick="login()">Войти</button>${m?'<div class="er">'+X(m)+'</div>':''}</div>`}
+async function login(){const l=$('#l').value.trim().toLowerCase(),p=$('#p').value;
+const{data,error}=await sb.auth.signInWithPassword({email:l+'@example.com',password:p});if(error)return form('Неверный логин или пароль.');enter(data.user.id)}
+async function enter(id){const{data:p}=await sb.from('profiles').select('role,status').eq('id',id).single();
+if(!p||p.role!=='admin'||p.status!=='approved'){await sb.auth.signOut();return form('Нет доступа.')}list()}
+async function list(m){const{data,error}=await sb.from('profiles').select('*');if(error)return form('Ошибка: '+error.message);
+const o={pending:0,approved:1,rejected:2,blocked:3};data.sort((a,b)=>o[a.status]-o[b.status]);
+$('#a').innerHTML=(m?'<div class="er">'+X(m)+'</div>':'')+'<p class="m">Учителей и заявок: '+data.length+'</p>'+data.map(u=>`<div class="c"><b>${X(u.full_name)}</b> <span class="m">(${X(u.login)}${u.role==='admin'?', администратор':''})</span><div>${ST[u.status]}</div>`+(u.role==='admin'?'':(u.status!=='approved'?`<button onclick="setS('${u.id}','approved')">Одобрить</button>`:'')+(u.status==='pending'?`<button class="g" onclick="setS('${u.id}','rejected')">Отклонить</button>`:'')+(u.status==='approved'?`<button class="g" onclick="setS('${u.id}','blocked')">Заблокировать</button>`:''))+'</div>').join('')+'<button class="g" onclick="out()">Выйти</button>'}
+async function setS(id,s){const{error}=await sb.from('profiles').update({status:s}).eq('id',id);list(error?'Не удалось изменить: '+error.message:'')}
+async function out(){await sb.auth.signOut();form()}
+sb.auth.getSession().then(({data})=>data.session?enter(data.session.user.id):form());
+</script>
+</body></html>
